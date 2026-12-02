@@ -5,7 +5,7 @@
 ##########################################################"
  
 cd "$(dirname "${0}")"
-for action in vs2019 gmake
+for action in vs2022 gmake
 do
 	premake5 --dotnet=msnet  ${action}
 done

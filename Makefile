@@ -1,4 +1,4 @@
-SOLUTION := scripts/vs2019/ns-dotnet-ssdp.sln
+SOLUTION := scripts/vs2022/ns-dotnet-ssdp.sln
 
 ifndef verbosity
 	verbosity = normal
@@ -37,7 +37,7 @@ gmake:
 	@premake5 --file=scripts/premake5.lua gmake
 
 vs:
-	@premake5 --file=scripts/premake5.lua vs2019
+	@premake5 --file=scripts/premake5.lua vs2022
 	
 build-scripts: vs gmake
 	@echo 'Visual Studio projects & GNU Makefile generated'
