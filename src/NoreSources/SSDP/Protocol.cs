@@ -11,6 +11,7 @@ using System.Net.Sockets;
 using System.Runtime;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Net.Http.Headers;
 
@@ -407,6 +408,25 @@ namespace NoreSources.SSDP
 		/// <param name="handler">A notification Handler to add to the OnNotification event.</param>
 		public void Search(SearchRequest sr, NotificationEventHandler handler = null)
 		{
+			if ((flags & ProtocolOptions.ImmediateMessageProcessing) == ProtocolOptions.ImmediateMessageProcessing)
+			{
+				Monitor.Enter(activeNotifications);
+				try
+				{
+					SearchTask(sr, handler);
+				}
+				finally
+				{
+					Monitor.Exit(activeNotifications);
+				}
+				return;
+			}
+
+			SearchTask(sr, handler);
+		}
+
+		private void SearchTask(SearchRequest sr, NotificationEventHandler handler = null)
+		{
 			if (handler != null)
 			{
 				string subject = sr.Subject;
@@ -583,7 +603,14 @@ namespace NoreSources.SSDP
 		/// </summary>
 		public void Update()
 		{
-			if ((flags & ProtocolOptions.ImmediateMessageProcessing) == 0)
+			List<string> deads = new List<string>();
+
+			if ((flags & ProtocolOptions.ImmediateMessageProcessing) == ProtocolOptions.ImmediateMessageProcessing)
+			{
+				Monitor.Enter(applicationNotifications);
+				Monitor.Enter(activeNotifications);
+			}
+			else
 			{
 				List<Message> messageList = null;
 
@@ -609,6 +636,8 @@ namespace NoreSources.SSDP
 				}
 			}
 
+			try
+			{
 			DateTime now = DateTime.Now;
 			TimeSpan delta;
 
@@ -626,8 +655,6 @@ namespace NoreSources.SSDP
 						this);
 				}
 			}
-
-			List<string> deads = new List<string>();
 
 			foreach (var e in activeNotifications)
 			{
@@ -655,6 +682,17 @@ namespace NoreSources.SSDP
 
 				activeNotifications.Remove(key);
 			}
+		}
+			finally
+			{
+				if ((flags & ProtocolOptions.ImmediateMessageProcessing) == ProtocolOptions.ImmediateMessageProcessing)
+				{
+					Monitor.Exit(applicationNotifications);
+					Monitor.Exit(activeNotifications);
+				}
+			}
+
+
 		}
 
 		private void ProcessMessage(Message message)
@@ -868,7 +906,17 @@ namespace NoreSources.SSDP
 
 			if ((flags & ProtocolOptions.ImmediateMessageProcessing) == ProtocolOptions.ImmediateMessageProcessing)
 			{
+				Monitor.Enter(applicationNotifications);
+				Monitor.Enter(activeNotifications);
+				try
+				{
 				ProcessMessage(message);
+			}
+				finally
+				{
+					Monitor.Exit(applicationNotifications);
+					Monitor.Exit(activeNotifications);
+				}
 			}
 			else
 			{
