@@ -638,51 +638,51 @@ namespace NoreSources.SSDP
 
 			try
 			{
-			DateTime now = DateTime.Now;
-			TimeSpan delta;
+				DateTime now = DateTime.Now;
+				TimeSpan delta;
 
-			foreach (var e in applicationNotifications)
-			{
-				delta = e.Value.expirationDateTime - now;
-
-				if (delta.TotalSeconds < expirationLeaway)
+				foreach (var e in applicationNotifications)
 				{
-					e.Value.Poke();
-					clientContext.socket.BeginSendTo(
-						e.Value.messageData, 0, e.Value.messageData.Length, 0,
-						multicastEndPoint,
-						new AsyncCallback(MessageSendingCallback),
-						this);
+					delta = e.Value.expirationDateTime - now;
+
+					if (delta.TotalSeconds < expirationLeaway)
+					{
+						e.Value.Poke();
+						clientContext.socket.BeginSendTo(
+							e.Value.messageData, 0, e.Value.messageData.Length, 0,
+							multicastEndPoint,
+							new AsyncCallback(MessageSendingCallback),
+							this);
+					}
+				}
+
+				foreach (var e in activeNotifications)
+				{
+					if (applicationNotifications.ContainsKey(e.Key))
+					{
+						continue;
+					}
+
+					delta = e.Value.expirationDateTime - now;
+
+					if (delta.TotalSeconds < -expirationLeaway)
+					{
+						deads.Add(e.Key);
+					}
+				}
+
+				foreach (string key in deads)
+				{
+					if (OnNotification != null)
+					{
+						ProtocolNotification pn = activeNotifications[key];
+						pn.notification.Type = NotificationType.Dead;
+						OnNotification(pn.notification, NotificationEventReason.Expired);
+					}
+
+					activeNotifications.Remove(key);
 				}
 			}
-
-			foreach (var e in activeNotifications)
-			{
-				if (applicationNotifications.ContainsKey(e.Key))
-				{
-					continue;
-				}
-
-				delta = e.Value.expirationDateTime - now;
-
-				if (delta.TotalSeconds < -expirationLeaway)
-				{
-					deads.Add(e.Key);
-				}
-			}
-
-			foreach (string key in deads)
-			{
-				if (OnNotification != null)
-				{
-					ProtocolNotification pn = activeNotifications[key];
-					pn.notification.Type = NotificationType.Dead;
-					OnNotification(pn.notification, NotificationEventReason.Expired);
-				}
-
-				activeNotifications.Remove(key);
-			}
-		}
 			finally
 			{
 				if ((flags & ProtocolOptions.ImmediateMessageProcessing) == ProtocolOptions.ImmediateMessageProcessing)
@@ -910,8 +910,8 @@ namespace NoreSources.SSDP
 				Monitor.Enter(activeNotifications);
 				try
 				{
-				ProcessMessage(message);
-			}
+					ProcessMessage(message);
+				}
 				finally
 				{
 					Monitor.Exit(applicationNotifications);
